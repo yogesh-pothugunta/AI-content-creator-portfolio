@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Yogesh Pothugunta — AI Video Editor | Prompt Engineer | AI Commercial Creator</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@1,400;1,700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+ --bg: #060608;
+ --surface: #0e0e14;
+ --border: #1a1a28;
+ --accent: #7fff6e;
+ --accent-dim: rgba(127,255,110,0.1);
+ --accent-glow: rgba(127,255,110,0.35);
+ --blue: #4fc3f7;
+ --pink: #ff6b9d;
+ --text: #eeeef5;
+ --muted: #55556a;
+ --card: #0f0f18;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;font-size:15px;line-height:1.7;overflow-x:hidden;cursor:none;}
+/* CURSOR */
+#cur{width:8px;height:8px;background:var(--accent);border-radius:50%;position:fixed;top:0;left:0;pointer-events:none;z-index:9999;mix-blend-mode:difference;transition:width .2s,height .2s;}
+#cur-ring{width:40px;height:40px;border:1.5px solid var(--accent);border-radius:50%;position:fixed;top:0;left:0;pointer-events:none;z-index:9998;opacity:.35;transition:opacity .3s,border-color .3s;}
+body.hov #cur{width:18px;height:18px;}
+body.hov #cur-ring{opacity:.7;}
+/* CANVAS */
+#ptc{position:fixed;inset:0;pointer-events:none;z-index:0;}
+/* BG LAYERS */
+.noise{position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");pointer-events:none;z-index:1;opacity:.6;}
+.gridbg{position:fixed;inset:0;background-image:linear-gradient(rgba(127,255,110,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(127,255,110,.025) 1px,transparent 1px);background-size:52px 52px;pointer-events:none;z-index:0;}
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:200;display:flex;align-items:center;justify-content:space-between;padding:18px 52px;border-bottom:1px solid rgba(255,255,255,.04);background:rgba(6,6,8,.75);backdrop-filter:blur(24px);}
+.nav-logo{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:4px;color:var(--accent);text-shadow:0 0 20px var(--accent-glow);}
+.nav-links{display:flex;gap:36px;}
+.nav-links a{color:var(--muted);text-decoration:none;font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;transition:color .2s;position:relative;}
+.nav-links a::after{content:'';position:absolute;bottom:-3px;left:0;width:0;height:1px;background:var(--accent);transition:width .3s cubic-bezier(.16,1,.3,1);}
+.nav-links a:hover{color:var(--accent);}
+.nav-links a:hover::after{width:100%;}
+.nav-pill{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:500;color:var(--muted);padding:6px 14px;border:1px solid var(--border);border-radius:100px;background:rgba(127,255,110,.04);}
+.pulse-dot{width:6px;height:6px;background:var(--accent);border-radius:50%;box-shadow:0 0 6px var(--accent);animation:pulseDot 2s infinite;}
+@keyframes pulseDot{0%,100%{box-shadow:0 0 4px var(--accent);opacity:1;}50%{box-shadow:0 0 14px var(--accent);opacity:.6;}}
+/* HERO */
+.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:flex-end;padding:0 52px 90px;position:relative;overflow:hidden;}
+.orb{position:absolute;border-radius:50%;filter:blur(80px);pointer-events:none;animation:orbF 8s ease-in-out infinite;}
+.orb1{width:500px;height:500px;background:rgba(127,255,110,.06);top:-100px;right:-100px;animation-delay:0s;}
+.orb2{width:350px;height:350px;background:rgba(79,195,247,.05);bottom:100px;left:-80px;animation-delay:-3s;}
+.orb3{width:250px;height:250px;background:rgba(255,107,157,.04);top:40%;right:30%;animation-delay:-5s;}
+@keyframes orbF{0%,100%{transform:translateY(0) scale(1);}50%{transform:translateY(-30px) scale(1.05);}}
+.hero-label{font-size:11px;font-weight:600;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);margin-bottom:18px;opacity:0;animation:fadeUp .7s .2s forwards;display:flex;align-items:center;gap:12px;}
+.hero-label::before{content:'';width:32px;height:1px;background:var(--accent);box-shadow:0 0 8px var(--accent-glow);}
+.hero-name{font-family:'Bebas Neue',sans-serif;font-size:clamp(58px,9vw,125px);line-height:.92;letter-spacing:3px;margin-bottom:8px;opacity:0;animation:fadeUp .8s .35s forwards;}
+.hero-name .line2{color:var(--accent);text-shadow:0 0 40px var(--accent-glow),0 0 80px rgba(127,255,110,.15);}
+.hero-name .dev{font-family:'Playfair Display',serif;font-style:italic;font-weight:400;font-size:.42em;letter-spacing:2px;color:var(--muted);display:block;margin-top:6px;}
+/* Glitch */
+.glitch{position:relative;display:inline-block;}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;top:0;left:0;font-family:'Bebas Neue',sans-serif;font-size:inherit;letter-spacing:inherit;pointer-events:none;}
+.glitch::before{color:var(--blue);clip-path:polygon(0 0,100% 0,100% 35%,0 35%);animation:g1 5s infinite;opacity:.7;}
+.glitch::after{color:var(--pink);clip-path:polygon(0 65%,100% 65%,100% 100%,0 100%);animation:g2 5s infinite;opacity:.7;}
+@keyframes g1{0%,93%,100%{transform:translate(0);opacity:0;}94%{transform:translate(-3px,1px);opacity:.7;}96%{transform:translate(2px,-1px);opacity:.7;}}
+@keyframes g2{0%,93%,100%{transform:translate(0);opacity:0;}94%{transform:translate(3px,-1px);opacity:.7;}96%{transform:translate(-2px,1px);opacity:.7;}}
+.hero-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:40px;opacity:0;animation:fadeUp .7s .55s forwards;}
+.hero-desc{max-width:400px;color:var(--muted);font-weight:300;font-size:14px;line-height:1.9;}
+.typed-cursor{color:var(--accent);animation:blink 1s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0;}}
+.hero-btns{display:flex;gap:14px;flex-shrink:0;}
+.mag-btn{position:relative;display:inline-flex;align-items:center;gap:8px;padding:14px 30px;font-family:'Outfit',sans-serif;font-weight:600;font-size:13px;letter-spacing:.08em;text-decoration:none;border-radius:4px;transition:box-shadow .3s,background .2s,color .2s;cursor:none;overflow:hidden;}
+.mag-btn-primary{background:var(--accent);color:#060608;}
+.mag-btn-primary:hover{box-shadow:0 0 30px var(--accent-glow),0 0 60px rgba(127,255,110,.15);}
+.mag-btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border);}
+.mag-btn-ghost:hover{border-color:var(--accent);color:var(--accent);box-shadow:0 0 20px rgba(127,255,110,.1);}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.2);transform:scale(0);animation:rip .6s linear;pointer-events:none;}
+@keyframes rip{to{transform:scale(4);opacity:0;}}
+.scroll-ind{position:absolute;right:52px;bottom:90px;display:flex;flex-direction:column;align-items:center;gap:10px;opacity:0;animation:fadeUp .7s .8s forwards;}
+.scroll-ind span{writing-mode:vertical-rl;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);}
+.scroll-track{width:1px;height:64px;background:var(--border);position:relative;overflow:hidden;}
+.scroll-thumb{position:absolute;top:0;left:0;width:1px;height:30px;background:linear-gradient(to bottom,var(--accent),transparent);animation:sThumb 2s ease-in-out infinite;}
+@keyframes sThumb{0%{top:-30px;}100%{top:64px;}}
+/* TICKER */
+.ticker-wrap{overflow:hidden;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--surface);padding:14px 0;position:relative;z-index:2;}
+.ticker{display:flex;animation:tick 22s linear infinite;width:max-content;}
+.t-item{white-space:nowrap;font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:3px;color:var(--muted);padding:0 32px;}
+.t-item .dot{color:var(--accent);margin-right:32px;}
+@keyframes tick{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+/* SECTIONS */
+section{position:relative;z-index:2;padding:110px 52px;}
+.eyebrow{display:flex;align-items:center;gap:14px;margin-bottom:52px;}
+.eyebrow-num{font-size:10px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:var(--accent);}
+.eyebrow-line{flex:1;height:1px;background:var(--border);}
+.sec-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(48px,6vw,80px);letter-spacing:3px;line-height:1;margin-bottom:52px;}
+/* SKILLS */
+.skills-section{border-top:1px solid var(--border);}
+.skills-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border:1px solid var(--border);}
+.skill-card{background:var(--card);padding:32px 28px;position:relative;overflow:hidden;transition:background .25s;}
+.skill-card::before{content:'';position:absolute;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(127,255,110,.09) 0%,transparent 70%);transform:translate(-50%,-50%);left:var(--mx,50%);top:var(--my,50%);opacity:0;transition:opacity .3s;pointer-events:none;}
+.skill-card:hover::before{opacity:1;}
+.skill-card:hover{background:#131320;}
+.skill-cat{font-size:10px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);margin-bottom:16px;}
+.skill-list{display:flex;flex-wrap:wrap;gap:8px;}
+.skill-tag{font-size:12px;font-weight:500;padding:5px 13px;border:1px solid var(--border);color:var(--text);border-radius:3px;transition:border-color .25s,color .25s,box-shadow .25s,transform .2s;}
+.skill-tag:hover{border-color:var(--accent);color:var(--accent);box-shadow:0 0 10px rgba(127,255,110,.2);transform:translateY(-2px);}
+/* PROJECTS */
+.projects-section{border-top:1px solid var(--border);}
+.proj-card{border:1px solid var(--border);background:var(--card);padding:52px;margin-bottom:1px;display:grid;grid-template-columns:1fr auto;gap:40px;align-items:start;position:relative;overflow:hidden;transition:background .3s,border-color .3s;}
+.proj-card::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 0% 50%,rgba(127,255,110,.05) 0%,transparent 60%);opacity:0;transition:opacity .4s;}
+.proj-card:hover{background:#101019;border-color:rgba(127,255,110,.2);}
+.proj-card:hover::before{opacity:1;}
+.proj-card::after{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--accent),transparent);transform:scaleY(0);transform-origin:top;transition:transform .5s cubic-bezier(.16,1,.3,1);}
+.proj-card:hover::after{transform:scaleY(1);}
+.proj-num{font-size:10px;font-weight:700;letter-spacing:.25em;color:var(--muted);margin-bottom:14px;}
+.proj-title{font-family:'Bebas Neue',sans-serif;font-size:40px;letter-spacing:2px;line-height:1.05;margin-bottom:18px;}
+.proj-stack{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px;}
+.proj-tag{font-size:11px;font-weight:600;letter-spacing:.05em;padding:4px 12px;background:var(--accent-dim);color:var(--accent);border-radius:3px;}
+.proj-pts{list-style:none;}
+.proj-pts li{font-size:14px;color:var(--muted);padding:5px 0 5px 22px;position:relative;border-bottom:1px solid rgba(255,255,255,.03);}
+.proj-pts li:last-child{border-bottom:none;}
+.proj-pts li::before{content:'→';position:absolute;left:0;color:var(--accent);font-weight:700;}
+.proj-links{display:flex;flex-direction:column;gap:14px;flex-shrink:0;}
+.proj-link{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;text-decoration:none;color:var(--muted);transition:color .2s,gap .2s;}
+.proj-link:hover{color:var(--accent);gap:12px;}
+.proj-link svg{width:13px;height:13px;flex-shrink:0;}
+.watch-btn{background:var(--accent)!important;color:#060608!important;font-weight:700!important;letter-spacing:.12em!important;padding:12px 24px!important;border:none!important;box-shadow:0 0 20px rgba(127,255,110,.25)!important;border-radius:6px!important;font-size:12px!important;}
+.watch-btn:hover{box-shadow:0 0 40px rgba(127,255,110,.5),inset 0 0 20px rgba(255,255,255,.1)!important;}
+/* ABOUT */
+.about-section{border-top:1px solid var(--border);}
+.about-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:80px;align-items:start;}
+.about-text p{font-weight:300;font-size:15px;color:var(--muted);line-height:1.95;margin-bottom:20px;}
+.about-text strong{color:var(--text);font-weight:600;}
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border:1px solid var(--border);}
+.stat-box{background:var(--card);padding:32px;position:relative;overflow:hidden;transition:background .2s;}
+.stat-box::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 100%,var(--accent-dim) 0%,transparent 70%);opacity:0;transition:opacity .3s;}
+.stat-box:hover{background:#131320;}
+.stat-box:hover::after{opacity:1;}
+.stat-num{font-family:'Bebas Neue',sans-serif;font-size:56px;letter-spacing:2px;color:var(--accent);line-height:1;margin-bottom:6px;text-shadow:0 0 30px var(--accent-glow);}
+.stat-label{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);}
+.edu-tl{margin-top:40px;}
+.edu-item{display:grid;grid-template-columns:16px 1fr;gap:20px;padding-bottom:28px;position:relative;}
+.edu-item:not(:last-child)::before{content:'';position:absolute;left:7px;top:20px;bottom:0;width:1px;background:var(--border);}
+.edu-dot{width:15px;height:15px;border-radius:50%;background:var(--bg);border:2px solid var(--accent);box-shadow:0 0 10px var(--accent-glow);margin-top:3px;flex-shrink:0;transition:box-shadow .3s;}
+.edu-item:hover .edu-dot{box-shadow:0 0 22px var(--accent);}
+.edu-school{font-weight:700;font-size:15px;margin-bottom:3px;}
+.edu-meta{font-size:12px;color:var(--muted);}
+/* INTERESTS */
+.interests-section{border-top:1px solid var(--border);}
+.int-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;}
+.int-card{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:36px 32px;display:flex;gap:22px;align-items:flex-start;position:relative;overflow:hidden;transition:border-color .3s,transform .3s,box-shadow .3s;}
+.int-card::before{content:'';position:absolute;inset:0;border-radius:6px;background:radial-gradient(circle at 0% 0%,rgba(127,255,110,.07) 0%,transparent 60%);opacity:0;transition:opacity .3s;}
+.int-card:hover{border-color:rgba(127,255,110,.3);transform:translateY(-5px);box-shadow:0 24px 48px rgba(0,0,0,.35),0 0 0 1px rgba(127,255,110,.1);}
+.int-card:hover::before{opacity:1;}
+.int-icon{font-size:30px;flex-shrink:0;filter:drop-shadow(0 0 8px rgba(127,255,110,.4));}
+.int-title{font-weight:700;font-size:17px;margin-bottom:8px;}
+.int-desc{font-size:13px;font-weight:300;color:var(--muted);line-height:1.75;}
+/* CONTACT */
+.contact-section{border-top:1px solid var(--border);}
+.contact-h{font-family:'Bebas Neue',sans-serif;font-size:clamp(52px,9vw,118px);letter-spacing:4px;line-height:.95;margin:20px 0 52px;}
+.contact-h .hl{color:var(--accent);font-family:'Playfair Display',serif;font-style:italic;font-weight:700;letter-spacing:0;text-shadow:0 0 40px var(--accent-glow);}
+.c-row{display:flex;flex-wrap:wrap;gap:14px;}
+.c-link{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);font-weight:500;font-size:14px;padding:16px 26px;border:1px solid var(--border);border-radius:4px;position:relative;overflow:hidden;transition:border-color .3s,color .3s,box-shadow .3s;}
+.c-link::before{content:'';position:absolute;inset:0;background:var(--accent-dim);transform:translateX(-101%);transition:transform .35s cubic-bezier(.16,1,.3,1);}
+.c-link:hover{border-color:var(--accent);color:var(--accent);box-shadow:0 0 20px rgba(127,255,110,.1);}
+.c-link:hover::before{transform:translateX(0);}
+.c-link svg,.c-link span{position:relative;z-index:1;}
+/* FOOTER */
+footer{border-top:1px solid var(--border);padding:26px 52px;display:flex;justify-content:space-between;align-items:center;position:relative;z-index:2;}
+footer span{font-size:12px;color:var(--muted);}
+/* ANIMATIONS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(28px);}to{opacity:1;transform:translateY(0);}}
+.r{opacity:0;transform:translateY(44px);transition:opacity .85s cubic-bezier(.16,1,.3,1),transform .85s cubic-bezier(.16,1,.3,1);}
+.r.show{opacity:1;transform:translateY(0);}
+.r-l{opacity:0;transform:translateX(-44px);transition:opacity .8s cubic-bezier(.16,1,.3,1),transform .8s cubic-bezier(.16,1,.3,1);}
+.r-l.show{opacity:1;transform:translateX(0);}
+.r-r{opacity:0;transform:translateX(44px);transition:opacity .8s cubic-bezier(.16,1,.3,1),transform .8s cubic-bezier(.16,1,.3,1);}
+.r-r.show{opacity:1;transform:translateX(0);}
+.d1{transition-delay:.05s!important;}.d2{transition-delay:.15s!important;}.d3{transition-delay:.25s!important;}.d4{transition-delay:.35s!important;}.d5{transition-delay:.45s!important;}.d6{transition-delay:.55s!important;}
+@media(max-width:768px){
+ nav{padding:16px 20px;}.nav-links{display:none;}
+ .hero,section{padding-left:20px;padding-right:20px;}
+ .about-grid{grid-template-columns:1fr;gap:48px;}
+ .int-grid{grid-template-columns:1fr;}
+ .proj-card{grid-template-columns:1fr;padding:28px 20px;}
+ footer{flex-direction:column;gap:8px;text-align:center;padding:20px;}
+ .skills-grid{grid-template-columns:1fr;}
+ .hero-name{font-size:clamp(44px,12vw,90px);}
+
+ /* Mobile stats: keep every value fully visible and readable */
+ .stats-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+ .stat-box{padding:22px 10px;min-width:0;overflow:hidden;}
+ .stat-num{font-family:Arial,sans-serif;font-weight:800;font-size:28px;letter-spacing:0;white-space:nowrap;line-height:1.05;display:block;}
+ .stat-box:nth-child(3) .stat-num{font-size:22px;letter-spacing:0;}
+ .stat-label{font-size:8px;line-height:1.55;letter-spacing:.12em;}
+}
+</style>
+</head>
+<body>
+<canvas id="ptc"></canvas>
+<div class="noise"></div>
+<div class="gridbg"></div>
+<div id="cur"></div>
+<div id="cur-ring"></div>
+
+<!-- NAV -->
+<nav>
+ <div class="nav-logo">ADGEN</div>
+ <div class="nav-links">
+ <a href="#skills">Skills</a>
+ <a href="#projects">Portfolio</a>
+ <a href="#about">About</a>
+ <a href="#contact">Contact</a>
+ </div>
+ <div class="nav-pill"><div class="pulse-dot"></div>Available for Remote Opportunities</div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+ <div class="orb orb1"></div><div class="orb orb2"></div><div class="orb orb3"></div>
+ <div class="hero-label">AI Video Editor &nbsp;·&nbsp; 24K+ Followers &nbsp;·&nbsp; Since Dec 2025</div>
+ <div class="hero-name">
+ <span class="glitch" data-text="YOGESH">YOGESH</span><br>
+ <span class="line2">POTHUGUNTA</span>
+ <em class="dev">— AI commercial creator</em>
+ </div>
+ <div class="hero-bottom">
+ <p class="hero-desc">Creating cinematic AI-powered commercials, product videos and short-form advertising content for brands.<br>Realism. Detail. <span id="typed"></span><span class="typed-cursor">|</span></p>
+ <div class="hero-btns">
+ <a href="#projects" class="mag-btn mag-btn-primary">View My Work ↓</a>
+ <a href="#contact" class="mag-btn mag-btn-ghost">Let's Talk</a>
+ </div>
+ </div>
+ <div class="scroll-ind">
+ <span>Scroll</span>
+ <div class="scroll-track"><div class="scroll-thumb"></div></div>
+ </div>
+</section>
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+ <div class="ticker">
+ <span class="t-item"><span class="dot">✦</span>AI COMMERCIALS</span><span class="t-item"><span class="dot">✦</span>UGC VIDEOS</span><span class="t-item"><span class="dot">✦</span>PRODUCT PROMO</span><span class="t-item"><span class="dot">✦</span>CINEMATIC CONTENT</span><span class="t-item"><span class="dot">✦</span>AI VOICE DIRECTION</span><span class="t-item"><span class="dot">✦</span>LIP-SYNC</span><span class="t-item"><span class="dot">✦</span>SCENE CONTINUITY</span><span class="t-item"><span class="dot">✦</span>MULTILINGUAL VIDEO</span><span class="t-item"><span class="dot">✦</span>VEO</span><span class="t-item"><span class="dot">✦</span>GEMINI</span><span class="t-item"><span class="dot">✦</span>PROMPT ENGINEERING</span><span class="t-item"><span class="dot">✦</span>CAPCUT</span><span class="t-item"><span class="dot">✦</span>VIDEO EDITING</span><span class="t-item"><span class="dot">✦</span>AI VIDEO CREATOR</span>
+ <span class="t-item"><span class="dot">✦</span>AI COMMERCIALS</span><span class="t-item"><span class="dot">✦</span>UGC VIDEOS</span><span class="t-item"><span class="dot">✦</span>PRODUCT PROMO</span><span class="t-item"><span class="dot">✦</span>CINEMATIC CONTENT</span><span class="t-item"><span class="dot">✦</span>AI VOICE DIRECTION</span><span class="t-item"><span class="dot">✦</span>LIP-SYNC</span><span class="t-item"><span class="dot">✦</span>SCENE CONTINUITY</span><span class="t-item"><span class="dot">✦</span>MULTILINGUAL VIDEO</span><span class="t-item"><span class="dot">✦</span>VEO</span><span class="t-item"><span class="dot">✦</span>GEMINI</span><span class="t-item"><span class="dot">✦</span>PROMPT ENGINEERING</span><span class="t-item"><span class="dot">✦</span>CAPCUT</span><span class="t-item"><span class="dot">✦</span>VIDEO EDITING</span><span class="t-item"><span class="dot">✦</span>AI VIDEO CREATOR</span>
+ </div>
+</div>
+
+<!-- SKILLS -->
+<section class="skills-section" id="skills">
+ <div class="eyebrow r-l"><span class="eyebrow-num">02 — Skills</span><div class="eyebrow-line"></div></div>
+ <div class="sec-title r-l">Production Toolkit</div>
+ <div class="skills-grid">
+ <div class="skill-card r d1"><div class="skill-cat">AI Generation</div><div class="skill-list"><span class="skill-tag">Veo</span><span class="skill-tag">Gemini</span><span class="skill-tag">AI Image Gen</span><span class="skill-tag">AI Video Gen</span><span class="skill-tag">Prompt Engineering</span><span class="skill-tag">Character Consistency</span></div></div>
+ <div class="skill-card r d2"><div class="skill-cat">Voice & Audio</div><div class="skill-list"><span class="skill-tag">AI Voice Direction</span><span class="skill-tag">Lip-Sync</span><span class="skill-tag">Multilingual</span></div></div>
+ <div class="skill-card r d3"><div class="skill-cat">Production</div><div class="skill-list"><span class="skill-tag">Concept Development</span><span class="skill-tag">Visual Planning</span><span class="skill-tag">Storyboarding</span><span class="skill-tag">Scene Direction</span></div></div>
+ <div class="skill-card r d4"><div class="skill-cat">Post-Production</div><div class="skill-list"><span class="skill-tag">CapCut</span><span class="skill-tag">Video Editing</span><span class="skill-tag">Scene Continuity</span></div></div>
+ <div class="skill-card r d5"><div class="skill-cat">Specialization</div><div class="skill-list"><span class="skill-tag">Realism Focus</span><span class="skill-tag">Product Accuracy</span><span class="skill-tag">Brand Storytelling</span><span class="skill-tag">Commercial Ads</span></div></div>
+ <div class="skill-card r d6"><div class="skill-cat">Languages</div><div class="skill-list"><span class="skill-tag">English</span><span class="skill-tag">Telugu</span><span class="skill-tag">Tamil</span><span class="skill-tag">Kannada</span></div></div>
+ </div>
+</section>
+
+<!-- PROJECTS -->
+<section class="projects-section" id="projects">
+ <div class="eyebrow r-l"><span class="eyebrow-num">03 — Portfolio</span><div class="eyebrow-line"></div></div>
+ <div class="sec-title r-l">Featured Work</div>
+ <div class="proj-card r" onclick="window.open('https://drive.google.com/drive/folders/1C_vs3tqGx3Jy-O6NCoBWD2ij1j2X42Vy', '_blank'); return false;" style="cursor:pointer;">
+ <div>
+ <div class="proj-num">01 / 03</div>
+ <div class="proj-title">SELFX Restaurant<br>Technology Campaign</div>
+ <div class="proj-stack"><span class="proj-tag">AI Commercial</span><span class="proj-tag">Multi-Scene</span><span class="proj-tag">Product Demo</span><span class="proj-tag">B2B</span></div>
+ <ul class="proj-pts">
+ <li>Complete AI promotional campaign showcasing restaurant technology solutions</li>
+ <li>Realistic Indian restaurant environments with professional lighting and composition</li>
+ <li>Product demonstrations: Self Order Kiosk, Kitchen Order System, QR Ordering, Order Tracking</li>
+ <li>Connected scenes with consistent characters, products, and visual direction</li>
+ <li>Professional voice direction, lip-sync, and detailed scene continuity throughout</li>
+ </ul>
+ </div>
+ <div class="proj-links">
+ <button onclick="window.open('https://drive.google.com/drive/folders/1C_vs3tqGx3Jy-O6NCoBWD2ij1j2X42Vy', '_blank'); return false;" class="proj-link watch-btn" style="border:none;cursor:pointer;"> ▶ WATCH VIDEOS</button>
+ </div>
+ </div>
+ <div class="proj-card r d2" onclick="window.open('https://drive.google.com/file/d/1Rvm1AdGM_1wvOoQuco4yG9p5e-gle9k_/view?usp=drivesdk', '_blank'); return false;" style="cursor:pointer;">
+ <div>
+ <div class="proj-num">02 / 03</div>
+ <div class="proj-title">UGC-Style Product<br>Advertisement Video</div>
+ <div class="proj-stack"><span class="proj-tag">UGC Content</span><span class="proj-tag">Creator Style</span><span class="proj-tag">Authentic Feel</span><span class="proj-tag">Conversion</span></div>
+ <ul class="proj-pts">
+ <li>Realistic creator-style promotional video designed to feel like authentic user-generated content</li>
+ <li>Natural product interaction and conversational presentation with genuine enthusiasm</li>
+ <li>Realistic Indian character with natural expressions, movements, and body language</li>
+ <li>Real-world environment setup with authentic lighting and composition</li>
+ <li>Product consistency maintained throughout with seamless transitions and natural flow</li>
+ </ul>
+ </div>
+ <div class="proj-links">
+ <button onclick="window.open('https://drive.google.com/file/d/1Rvm1AdGM_1wvOoQuco4yG9p5e-gle9k_/view?usp=drivesdk', '_blank'); return false;" class="proj-link watch-btn" style="border:none;cursor:pointer;"> ▶ WATCH VIDEO</button>
+ </div>
+ </div>
+ <div class="proj-card r d3" onclick="window.open('https://drive.google.com/drive/folders/1Gh4aHLXCMb0uelDFGRgbuS0c2suzSTq-', '_blank'); return false;" style="cursor:pointer;">
+ <div>
+ <div class="proj-num">03 / 03</div>
+ <div class="proj-title">Multilingual AI Video<br>Campaign (4 Languages)</div>
+ <div class="proj-stack"><span class="proj-tag">Multilingual</span><span class="proj-tag">Regional Campaign</span><span class="proj-tag">Consistent Brand</span></div>
+ <ul class="proj-pts">
+ <li>Same visual concept adapted across 4 languages: English, Telugu, Tamil, and Kannada</li>
+ <li>Consistent character, product appearance, and overall visual identity across all versions</li>
+ <li>Native-level voice direction and lip-sync in each language for authenticity</li>
+ <li>Identical storytelling, camera angles, and scene composition maintained throughout</li>
+ <li>Regional versions designed to preserve unified brand messaging and visual quality</li>
+ </ul>
+ </div>
+ <div class="proj-links">
+ <button onclick="window.open('https://drive.google.com/drive/folders/1Gh4aHLXCMb0uelDFGRgbuS0c2suzSTq-', '_blank'); return false;" class="proj-link watch-btn" style="border:none;cursor:pointer;"> ▶ WATCH ALL VERSIONS</button>
+ </div>
+ </div>
+</section>
+
+<!-- ABOUT -->
+<section class="about-section" id="about">
+ <div class="eyebrow r-l"><span class="eyebrow-num">04 — About</span><div class="eyebrow-line"></div></div>
+ <div class="about-grid">
+ <div>
+ <div class="sec-title r-l" style="margin-bottom:32px;">The Creator<br>Behind the Videos</div>
+ <div class="about-text">
+ <p class="r d1">I'm an <strong>AI Video Creator</strong> focused on creating realistic, professional-quality videos that feel like they were shot with a real camera. For me, AI video creation is about the <strong>complete production process</strong> — not just generating output.</p>
+ <p class="r d2">I develop concepts, plan visuals, maintain consistency, direct AI voices, perfect lip-sync, and refine every detail until the video feels less like AI and more like authentic professional reality. <strong>Realism and attention to detail</strong> are the foundation of everything I create.</p>
+ <p class="r d3">I started with <strong>AI Arogyam</strong>, creating AI-powered health content and building an audience of <strong>24K+ followers</strong>. I later rebranded the platform as <strong>ADGEN</strong>, expanding into AI commercial ads, product videos, brand collaborations, and client-focused advertising. This journey gave me experience in both audience-focused content creation and professional commercial storytelling.</p>
+ </div>
+ </div>
+ <div>
+ <div class="stats-grid">
+ <div class="stat-box r"><div class="stat-num">24K+</div><div class="stat-label">Instagram Followers</div></div>
+ <div class="stat-box r"><div class="stat-num">4</div><div class="stat-label">Content Languages</div></div>
+ <div class="stat-box r"><div class="stat-num">DEC 2025</div><div class="stat-label">AI Video Journey</div></div>
+ </div>
+ </div>
+ </div>
+</section>
+
+<!-- INTERESTS -->
+<section class="interests-section" id="interests">
+ <div class="eyebrow r-l"><span class="eyebrow-num">05 — Focus</span><div class="eyebrow-line"></div></div>
+ <div class="sec-title r-l">What Drives Me</div>
+ <div class="int-grid">
+ <div class="int-card r d1"><div><div class="int-title">AI Commercials</div><div class="int-desc">Creating professional product and brand advertisements using AI-powered visual generation, storytelling, voice direction and editing.</div></div></div>
+ <div class="int-card r d2"><div><div class="int-title">Realism First</div><div class="int-desc">Focused on realistic characters, product accuracy, natural movement, consistent visuals and premium commercial presentation.</div></div></div>
+ <div class="int-card r d3"><div><div class="int-title">Multilingual Content</div><div class="int-desc">Creating and adapting AI video content across English, Telugu, Tamil and Kannada while maintaining consistent brand messaging.</div></div></div>
+ <div class="int-card r d4"><div><div class="int-title">Client-Focused Production</div><div class="int-desc">Turning product features and ideas into clear, engaging AI-powered advertising stories designed for real brands and audiences.</div></div></div>
+ </div>
+</section>
+
+<!-- AVAILABILITY -->
+<section class="about-section" id="availability">
+  <div class="eyebrow r-l"><span class="eyebrow-num">06 — Availability</span><div class="eyebrow-line"></div></div>
+  <div class="about-text r" style="max-width:760px;">
+    <div class="sec-title" style="margin-bottom:22px;">Available for <span style="color:var(--accent);">Remote Opportunities</span></div>
+    <p>Currently available for immediate remote opportunities in <strong>AI video editing, prompt engineering, AI commercial production, product advertising and creative content development.</strong></p>
+    <p>Available to work with brands, agencies and creative teams on a project or ongoing basis.</p>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section class="contact-section" id="contact">
+ <div class="eyebrow r-l"><span class="eyebrow-num">07 — Contact</span><div class="eyebrow-line"></div></div>
+ <div class="contact-h r">Let's build<br>something <span class="hl">impactful</span>.</div>
+ <div class="c-row r d2">
+ <a href="mailto:yogeshpothugunta07@gmail.com" class="c-link"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><span>yogeshpothugunta07@gmail.com</span></a>
+ <a href="tel:+917032086098" class="c-link"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 11.6 19.79 19.79 0 0 1 1.61 3 2 2 0 0 1 3.6 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.6a16 16 0 0 0 6 6l1-1.03a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.72 16a2 2 0 0 1 .28.92z"/></svg><span>+91 7032086098</span></a>
+ <a href="https://wa.me/917032086098" target="_blank" rel="noopener" class="c-link"><span>💬</span><span>WhatsApp</span></a>
+ <a href="https://www.instagram.com/adgen.ads/" target="_blank" rel="noopener" class="c-link"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><circle cx="17.5" cy="6.5" r="1.5"/></svg><span>@adgen.ads</span></a>
+ </div>
+</section>
+
+<footer>
+ <span>© 2026 Yogesh Pothugunta</span>
+ <span>AI Video Editor &nbsp;·&nbsp; 24K+ Followers &nbsp;·&nbsp; Remote Opportunities</span>
+</footer>
+
+<script>
+/* PARTICLES */
+(function(){
+ const c=document.getElementById('ptc'),ctx=c.getContext('2d');
+ let W,H,pts=[];
+ function resize(){W=c.width=window.innerWidth;H=c.height=window.innerHeight;}
+ resize();window.addEventListener('resize',resize);
+ function P(){this.x=Math.random()*W;this.y=Math.random()*H;this.r=Math.random()*1.2+.3;this.vx=(Math.random()-.5)*.3;this.vy=(Math.random()-.5)*.3;this.a=Math.random()*.5+.1;this.col=Math.random()>.7?'127,255,110':Math.random()>.5?'79,195,247':'200,200,255';}
+ P.prototype.upd=function(){this.x+=this.vx;this.y+=this.vy;if(this.x<0)this.x=W;if(this.x>W)this.x=0;if(this.y<0)this.y=H;if(this.y>H)this.y=0;};
+ for(let i=0;i<120;i++)pts.push(new P());
+ let mx=-9999,my=-9999;
+ document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+ function draw(){
+ ctx.clearRect(0,0,W,H);
+ for(let i=0;i<pts.length;i++){
+ for(let j=i+1;j<pts.length;j++){
+ const dx=pts[i].x-pts[j].x,dy=pts[i].y-pts[j].y,d=Math.sqrt(dx*dx+dy*dy);
+ if(d<130){ctx.beginPath();ctx.strokeStyle=`rgba(127,255,110,${.07*(1-d/130)})`;ctx.lineWidth=.5;ctx.moveTo(pts[i].x,pts[i].y);ctx.lineTo(pts[j].x,pts[j].y);ctx.stroke();}
+ }
+ const dx=pts[i].x-mx,dy=pts[i].y-my,d=Math.sqrt(dx*dx+dy*dy);
+ if(d<110){pts[i].vx+=dx/d*.18;pts[i].vy+=dy/d*.18;}
+ pts[i].vx*=.97;pts[i].vy*=.97;
+ ctx.beginPath();ctx.arc(pts[i].x,pts[i].y,pts[i].r,0,Math.PI*2);ctx.fillStyle=`rgba(${pts[i].col},${pts[i].a})`;ctx.fill();
+ pts[i].upd();
+ }
+ requestAnimationFrame(draw);
+ }
+ draw();
+})();
+/* CURSOR */
+const cur=document.getElementById('cur'),ring=document.getElementById('cur-ring');
+let mx=window.innerWidth/2,my=window.innerHeight/2,rx=mx,ry=my;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cur.style.transform=`translate(${mx-4}px,${my-4}px)`;});
+(function anim(){rx+=(mx-rx)*.1;ry+=(my-ry)*.1;ring.style.transform=`translate(${rx-20}px,${ry-20}px)`;requestAnimationFrame(anim);})();
+document.querySelectorAll('a,button,.mag-btn,.skill-tag,.int-card,.stat-box,.proj-card').forEach(el=>{
+ el.addEventListener('mouseenter',()=>document.body.classList.add('hov'));
+ el.addEventListener('mouseleave',()=>document.body.classList.remove('hov'));
+});
+/* MAGNETIC BUTTONS */
+document.querySelectorAll('.mag-btn').forEach(btn=>{
+ btn.addEventListener('mousemove',e=>{const r=btn.getBoundingClientRect();btn.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.25}px,${(e.clientY-r.top-r.height/2)*.25}px)`;});
+ btn.addEventListener('mouseleave',()=>btn.style.transform='');
+ btn.addEventListener('click',e=>{
+ const s=document.createElement('span');s.className='ripple';
+ const r=btn.getBoundingClientRect(),sz=Math.max(r.width,r.height)*2;
+ s.style.cssText=`width:${sz}px;height:${sz}px;left:${e.clientX-r.left-sz/2}px;top:${e.clientY-r.top-sz/2}px`;
+ btn.appendChild(s);setTimeout(()=>s.remove(),700);
+ });
+});
+/* SKILL CARD SPOTLIGHT */
+document.querySelectorAll('.skill-card').forEach(c=>{
+ c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px');});
+});
+/* TYPEWRITER */
+const phrases=['Always creating.','Always shipping.','Always improving.'];
+let pi=0,ci=0,del=false;
+const tel=document.getElementById('typed');
+function tw(){
+ const p=phrases[pi];
+ if(!del){tel.textContent=p.slice(0,++ci);if(ci===p.length){del=true;setTimeout(tw,1800);return;}}
+ else{tel.textContent=p.slice(0,--ci);if(ci===0){del=false;pi=(pi+1)%phrases.length;}}
+ setTimeout(tw,del?55:85);
+}
+tw();
+/* PARALLAX HERO */
+window.addEventListener('scroll',()=>{
+ const y=window.scrollY;
+ const hn=document.querySelector('.hero-name');
+ if(hn)hn.style.transform=`translateY(${y*.17}px)`;
+},{passive:true});
+/* COUNTER */
+function countUp(el){
+ /* DISABLED - Stats are now plain text */
+}
+/* SCROLL REVEAL */
+const obs=new IntersectionObserver(entries=>{
+ entries.forEach(en=>{
+ if(en.isIntersecting){
+ en.target.classList.add('show');
+ obs.unobserve(en.target);
+ }
+ });
+},{threshold:.12});
+document.querySelectorAll('.r,.r-l,.r-r').forEach(el=>obs.observe(el));
+/* NAV ACTIVE */
+const secs=document.querySelectorAll('section[id]'),navAs=document.querySelectorAll('.nav-links a');
+new IntersectionObserver(entries=>{
+ entries.forEach(en=>{if(en.isIntersecting){navAs.forEach(a=>a.style.color='');const a=document.querySelector(`.nav-links a[href="#${en.target.id}"]`);if(a)a.style.color='var(--accent)';}});
+},{threshold:.5}).observe.bind(null);
+secs.forEach(s=>new IntersectionObserver(entries=>{entries.forEach(en=>{if(en.isIntersecting){navAs.forEach(a=>a.style.color='');const a=document.querySelector(`.nav-links a[href="#${s.id}"]`);if(a)a.style.color='var(--accent)';}});},{threshold:.5}).observe(s));
+</script>
+</body>
+</html>
